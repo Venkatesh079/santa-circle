@@ -332,7 +332,6 @@ export class SantaStore {
     if (!user || user.admin) throw new AppError("Only participants can save a wishlist.");
     if (wishlist.length > 5000) throw new AppError("Keep your wishlist under 5,000 characters.");
     this.transaction(() => {
-      if (this.enabled()) throw new AppError("Wishlists are locked because the draw has started.");
       this.db.prepare("UPDATE users SET wishlist = ? WHERE id = ?").run(wishlist.trim(), userId);
     });
   }

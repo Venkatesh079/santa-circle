@@ -269,8 +269,6 @@ export class PostgresStore {
         if (wishlist.length > 5000)
             throw new AppError("Keep your wishlist under 5,000 characters.");
         (await this.transaction(async () => {
-            if ((await this.enabled()))
-                throw new AppError("Wishlists are locked because the draw has started.");
             (await this.db.prepare("UPDATE users SET wishlist = ? WHERE id = ?").run(wishlist.trim(), userId));
         }));
     }

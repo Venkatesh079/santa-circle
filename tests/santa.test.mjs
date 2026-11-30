@@ -177,7 +177,7 @@ test('only admin can enable, participants cannot draw early, and admin cannot pa
   assert.ok(rows.every(r => r.giver !== r.recipient && r.giver !== admin(db) && r.recipient !== admin(db)));
 });
 
-test('a complete draw has unique recipients, no self matches, stable reveals, and locked wishlists', async t => {
+test('a complete draw has unique recipients, no self matches, stable reveals, and editable wishlists', async t => {
   const db = create(); t.after(() => db.db.close());
   const users = await participants(db, 7);
   users.forEach(user => db.saveWishlist(user.id, 'Coffee beans\nhttps://example.test/gift'));
@@ -193,9 +193,9 @@ test('a complete draw has unique recipients, no self matches, stable reveals, an
   });
   const recipient = users.find(u => u.name === matches[0].name);
   for (const value of ['Changed gift', '']) {
-    assert.throws(() => db.saveWishlist(recipient.id, value), /Wishlists are locked/);
-    assert.equal(db.user(recipient.id).wishlist, 'Coffee beans\nhttps://example.test/gift');
-    assert.deepEqual(db.reveal(users[0].id), matches[0]);
+    db.saveWishlist(recipient.id, value);
+    assert.equal(db.user(recipient.id).wishlist, value);
+    assert.deepEqual(db.reveal(users[0].id), { ...matches[0], wishlist: value });
   }
   assert.throws(() => db.enableDraw(admin(db)), /already enabled/);
   assert.throws(() => db.reveal('other-user'), /Only participants/);

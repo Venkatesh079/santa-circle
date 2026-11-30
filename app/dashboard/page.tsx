@@ -23,10 +23,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const approvedPeople = user.admin ? (await store().approvedPeople()) : [];
   const registeredPeople = new Set(participants.map(person => person.approved_person_id));
   const available = approvedPeople.filter(person => !registeredPeople.has(person.id));
-  return <PageFrame wide title={user.admin ? "Administrator" : `Hello, ${user.name}`} description={user.admin ? "Enable the draw when everyone has registered and saved their wishlist. You do not participate in the exchange." : enabled ? "Wishlists are locked. Draw your secret recipient when you’re ready." : "Add a few gift ideas, then draw your secret recipient when it’s time."}>
+  return <PageFrame wide title={user.admin ? "Administrator" : `Hello, ${user.name}`} description={user.admin ? "Enable the draw when everyone has registered and saved their wishlist. You do not participate in the exchange." : enabled ? "Update your wishlist anytime. Draw your secret recipient when you’re ready." : "Add a few gift ideas, then draw your secret recipient when it’s time."}>
     <EventDetails />
     {error && <p className="notice error" role="alert">{error.slice(0, 500)}</p>}
-    {saved === "enable" && user.admin && enabled && <p className="notice" role="status">Draw enabled! Registration is closed, wishlists are locked, and matches are ready.</p>}
+    {saved === "enable" && user.admin && enabled && <p className="notice" role="status">Draw enabled! Registration is closed and matches are ready. Wishlists remain editable.</p>}
     {saved === "roster" && user.admin && <p className="notice" role="status">Account matched to the approved roster.</p>}
     {saved === "person-added" && user.admin && <p className="notice" role="status">Person added. They can now create an account using their Aria Profile name.</p>}
     {saved === "person-removed" && user.admin && <p className="notice" role="status">Person removed from the approved list. Any associated account and account data have been deleted.</p>}
@@ -51,14 +51,14 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </form>)}
       </section>}
       <section className="panel"><h2>{enabled ? "The draw is open" : "Ready to draw?"}</h2>
-        <p>{enabled ? "Matches are saved and wishlists are locked. Participants can sign in and press Draw to see their recipient." : "Make sure everyone has saved their wishlist. Enabling the draw closes registration, locks all wishlists, and assigns everyone exactly one recipient. Changes afterward require the protected reset process."}</p>
-        <ActionForm op="enable" confirm="Enable the draw now? This closes registration, locks all wishlists, and assigns matches for all registered participants. Make sure everyone has saved their wishlist first."><Submit disabled={enabled || participants.length < 2}>{enabled ? "Draw enabled" : "Enable draw"}</Submit></ActionForm>
+        <p>{enabled ? "Matches are saved. Participants can still update their wishlists. Participants can sign in and press Draw to see their recipient." : "Make sure everyone has saved their wishlist. Enabling the draw closes registration and assigns everyone exactly one recipient. Changing assignments afterward requires the protected reset process. Wishlists remain editable."}</p>
+        <ActionForm op="enable" confirm="Enable the draw now? This closes registration and assigns matches for all registered participants. Make sure everyone has saved their wishlist first."><Submit disabled={enabled || participants.length < 2}>{enabled ? "Draw enabled" : "Enable draw"}</Submit></ActionForm>
         {!enabled && participants.length < 2 && <p className="hint">At least two participants must register first.</p>}
       </section>
       <section className="panel"><h2>Participants ({participants.length})</h2><p>Only participants appear here. The administrator is excluded.</p>{participants.length ? <ul className="people">{participants.map(p => <li className="admin-person" key={p.id}><span className="avatar">{p.name.slice(0, 1)}</span><div>{p.name}<span className="participant-draw-status">Drawn: {p.drawn ? "Yes" : "No"}</span></div><AdminPasswordReset participantId={p.id} name={p.name} /></li>)}</ul> : <p>No participants yet. Share this app’s address with your team.</p>}<RefreshStatus /></section>
       {enabled && <DrawReset key={(await store().drawRevision())} revision={(await store().drawRevision())} participantCount={participants.length} />}
     </> : <div className="dashboard-grid">
-      <section className="panel"><h2>My wishlist</h2>{enabled ? <><p className="notice">Wishlists are locked because the draw has started.</p><p className="wishlist-text">{user.wishlist || "You did not add a wishlist before the draw started."}</p></> : <><p>Gift ideas, links, interests, sizes, or things to avoid. Save your wishlist before the administrator enables the draw; it will be locked afterward.</p><WishlistEditor initiallySaved={saved === "wishlist"} /></>}</section>
+      <section className="panel"><h2>My wishlist</h2><p>Gift ideas, links, interests, sizes, or things to avoid. You can update your wishlist anytime, even after drawing names.</p><WishlistEditor initiallySaved={saved === "wishlist"} /></section>
       <section className="panel"><h2>My draw</h2><Draw enabled={enabled} recipient={recipient} />{!enabled && <div className="draw-status-actions"><RefreshStatus /></div>}</section>
     </div>}
   </PageFrame>;

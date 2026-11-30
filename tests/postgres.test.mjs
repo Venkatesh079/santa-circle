@@ -46,7 +46,10 @@ test('PostgreSQL persistence, concurrency, recovery and protected draw reset', {
   const matches = await Promise.all([alice,bob,charlie].map(p=>first.reveal(p.id)));
   assert.equal(new Set(matches.map(p=>p.name)).size,3);
   [alice,bob,charlie].forEach((p,i)=>assert.notEqual(matches[i].name,p.name));
-  await assert.rejects(first.saveWishlist(alice.id,'Changed'), /locked/);
+  await first.saveWishlist(alice.id,'Changed');
+  assert.equal((await second.user(alice.id)).wishlist, 'Changed');
+  const giver = [alice,bob,charlie].find((person, index) => matches[index].name === alice.name);
+  assert.deepEqual(await second.reveal(giver.id), { name: alice.name, wishlist: 'Changed' });
   await assert.rejects(second.addPerson(admin.id,'David'), /cannot be changed/);
   const adminSession = await first.createSession(admin.id);
   const approval = await first.prepareDrawReset(admin.id,{password,reason:'Correct the participant roster',understood:true,notified:true,sessionToken:adminSession,revision:await first.drawRevision()});
