@@ -141,14 +141,6 @@ export async function resetDraw(fd: FormData): Promise<{ error?: string }> {
   } catch (cause) { return { error: errorMessage(cause) }; }
   redirect("/dashboard?saved=draw-reset");
 }
-export async function resetParticipantDraw(fd: FormData): Promise<{ error?: string; affectedName?: string }> {
-  const user = await requireUser();
-  const parsed = z.object({ participantId: z.uuid(), revision: z.coerce.number().int().nonnegative(), password: z.string().max(72), reason: z.string().trim().min(10).max(500) }).safeParse(Object.fromEntries(fd));
-  if (!parsed.success) return { error: "Enter your administrator password and a reason between 10 and 500 characters." };
-  try {
-    return await store().resetParticipantDraw(user.id, { ...parsed.data, confirmed: fd.get("confirmed") === "yes", sessionToken: (await cookies()).get("santa-session")?.value || "" });
-  } catch (cause) { return { error: errorMessage(cause) }; }
-}
 export async function resetPassword(fd: FormData) {
   const name = credentials.shape.name.safeParse(fd.get("name"));
   if (!name.success) redirect("/change-password?error=" + encodeURIComponent("Enter your full name as shown in your Aria Profile."));

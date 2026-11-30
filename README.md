@@ -103,5 +103,3 @@ TEST_DATABASE_URL='postgresql://localhost/disposable_santa_test' node --experime
 ```
 
 This test clears all current `santa_app` data in that database. It covers competing registrations/draws/resets, private snapshots and rollback, cross-instance sessions, password recovery, and browser-role access denial. Normal `npm test` skips this integration test when `TEST_DATABASE_URL` is unset.
-
-Administrators can use **Reset draw** beside a participant to assign a different recipient. The reset swaps with one participant whose draw is marked No, checks that neither receives themselves, and marks both draws No again. All other matches and wishlists are preserved. It requires the administrator password, a reason, confirmation that the selected participant has been informed, and a successful private backup. Changes are audited and stale requests are rejected. No reset occurs when no safe swap exists (including two-person and three-person cycles). Draw tracking cannot identify views from before tracking was introduced; inform affected participants outside the app.

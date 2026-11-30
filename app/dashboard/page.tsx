@@ -9,7 +9,6 @@ import { WishlistEditor } from "@/components/wishlist-session";
 import { RefreshStatus } from "@/components/refresh-status";
 import { EventDetails } from "@/components/event-details";
 import { AddPersonForm, RemovePersonForm } from "@/components/admin-roster";
-import { ParticipantDrawReset } from "@/components/participant-draw-reset";
 import { DrawReset } from "@/components/draw-reset";
 export const dynamic = "force-dynamic";
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ saved?: string; reveal?: string; error?: string }> }) {
@@ -17,7 +16,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const { saved, reveal, error } = await searchParams;
   const resetToken = user.admin && saved === "reset-link" ? (await cookies()).get("santa-reset-link")?.value : undefined;
   const resetInfo = resetToken ? (await store().resetLinkInfo(resetToken)) : undefined;
-  const revision = await store().drawRevision();
   const enabled = (await store().enabled());
   const recipient = !user.admin && enabled && reveal === "1" ? (await store().reveal(user.id)) : undefined;
   const participants = user.admin ? (await store().participants()) : [];
@@ -32,7 +30,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     {saved === "roster" && user.admin && <p className="notice" role="status">Account matched to the approved roster.</p>}
     {saved === "person-added" && user.admin && <p className="notice" role="status">Person added. They can now create an account using their Aria Profile name.</p>}
     {saved === "person-removed" && user.admin && <p className="notice" role="status">Person removed from the approved list. Any associated account and account data have been deleted.</p>}
-    {saved === "person-draw-reset" && user.admin && <p className="notice" role="status">Participant draw reset. The selected participant and one undrawn participant have new recipients and must draw again. Other matches are unchanged.</p>}
     {saved === "draw-reset" && user.admin && <p className="notice" role="status">Draw reset. Previous assignments are invalid. Registration, roster changes, and wishlists are open again. Finalize the team, then enable a new draw.</p>}
     {user.admin && resetToken && resetInfo && <GeneratedPasswordResetLink link={buildPasswordResetLink(resetToken)} name={resetInfo.name} expires={resetInfo.expires} />}
     {user.admin && saved === "reset-link" && !resetInfo && <p className="notice">This reset link has been used or expired. Generate a new link beside the participant's name.</p>}
@@ -58,7 +55,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <ActionForm op="enable" confirm="Enable the draw now? This closes registration and assigns matches for all registered participants. Make sure everyone has saved their wishlist first."><Submit disabled={enabled || participants.length < 2}>{enabled ? "Draw enabled" : "Enable draw"}</Submit></ActionForm>
         {!enabled && participants.length < 2 && <p className="hint">At least two participants must register first.</p>}
       </section>
-      <section className="panel"><h2>Participants ({participants.length})</h2><p>Only participants appear here. The administrator is excluded.</p>{participants.length ? <ul className="people">{participants.map(p => <li className="admin-person" key={p.id}><span className="avatar">{p.name.slice(0, 1)}</span><div>{p.name}<span className="participant-draw-status">Drawn: {p.drawn ? "Yes" : "No"}</span></div><AdminPasswordReset participantId={p.id} name={p.name} />{enabled && <ParticipantDrawReset participantId={p.id} name={p.name} revision={revision} />}</li>)}</ul> : <p>No participants yet. Share this app’s address with your team.</p>}<RefreshStatus /></section>
+      <section className="panel"><h2>Participants ({participants.length})</h2><p>Only participants appear here. The administrator is excluded.</p>{participants.length ? <ul className="people">{participants.map(p => <li className="admin-person" key={p.id}><span className="avatar">{p.name.slice(0, 1)}</span><div>{p.name}<span className="participant-draw-status">Drawn: {p.drawn ? "Yes" : "No"}</span></div><AdminPasswordReset participantId={p.id} name={p.name} /></li>)}</ul> : <p>No participants yet. Share this app’s address with your team.</p>}<RefreshStatus /></section>
       {enabled && <DrawReset key={(await store().drawRevision())} revision={(await store().drawRevision())} participantCount={participants.length} />}
     </> : <div className="dashboard-grid">
       <section className="panel"><h2>My wishlist</h2><p>Gift ideas, links, interests, sizes, or things to avoid. You can update your wishlist anytime, even after drawing names.</p><WishlistEditor initiallySaved={saved === "wishlist"} /></section>
