@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Gift, Moon, Sun, Menu, X, ArrowUpRight } from "lucide-react";
 import { Button } from "./ui/button";
 import { SignOutControl } from "./wishlist-session";
+import { EventCountdown } from "./event-countdown";
 import { FooterSecret, SecretNote, useSecretReveal } from "./easter-eggs";
 export function Brand() {
   const clicks = useRef({ count: 0, at: 0 });
@@ -89,6 +90,7 @@ export function Header({ signedIn }: { signedIn: boolean }) {
           </button>
         </div>
       </div>
+      {path === "/" && <EventCountdown />}
     </header>
   );
 }

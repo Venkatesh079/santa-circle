@@ -1,12 +1,6 @@
 import { CalendarDays, Gift, MapPin } from "lucide-react";
 import { DateSecret } from "./easter-eggs";
-
-const event = {
-  date: "2026-12-14",
-  dateLabel: "14 December 2026",
-  location: "Conf 5D006, Floor 5",
-  building: "Krishna Magnum",
-};
+import { event } from "@/lib/event";
 
 export function EventDetails({ compact = false }: { compact?: boolean }) {
   if (compact) return <div className="event-summary" aria-label="Event date and location">

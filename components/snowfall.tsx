@@ -1,12 +1,16 @@
 "use client";
 import { useState, type CSSProperties } from "react";
-import { Snowflake } from "lucide-react";
+import { Snowflake, TreePine } from "lucide-react";
 
 export function Snowfall() {
   const [active, setActive] = useState(true);
   return <>
+    <div className="christmas-trees" aria-hidden="true">
+      <div className="christmas-tree-cluster"><TreePine size={32} /><TreePine size={48} /><TreePine size={25} /></div>
+      <div className="christmas-tree-cluster"><TreePine size={25} /><TreePine size={48} /><TreePine size={32} /></div>
+    </div>
     <div className={"snowfall-overlay" + (active ? "" : " is-paused")} aria-hidden="true">
-      {Array.from({ length: 16 }, (_, i) => {
+      {Array.from({ length: 24 }, (_, i) => {
         const foreground = i % 5 === 0;
         const size = foreground ? 3.2 : 1.5 + (i % 3) * 0.4;
         return <span key={i} style={{
