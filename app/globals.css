@@ -990,6 +990,12 @@ blockquote {
     scroll-behavior: auto !important;
   }
 }
+.participant-draw-status {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--body);
+}
 .christmas-trees {
   position: fixed;
   inset: auto 18px 8px;

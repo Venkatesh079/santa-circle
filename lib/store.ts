@@ -70,6 +70,8 @@ export class SantaStore {
         BEGIN SELECT RAISE(ABORT, 'Admin cannot participate'); END;
     `);
     this.transaction(() => {
+      if (!this.db.prepare("PRAGMA table_info(assignments)").all().some(column => column.name === "revealed"))
+        this.db.exec("ALTER TABLE assignments ADD COLUMN revealed INTEGER NOT NULL DEFAULT 0");
       if (!this.db.prepare("PRAGMA table_info(exchange)").all().some(column => column.name === "revision"))
         this.db.exec("ALTER TABLE exchange ADD COLUMN revision INTEGER NOT NULL DEFAULT 0");
       // Optional runtime seed. Production starts empty; names belong in the DB.
@@ -149,7 +151,7 @@ export class SantaStore {
     return row ? publicUser(row) : undefined;
   }
   participants() {
-    return this.db.prepare("SELECT id,name,approved_person_id FROM users WHERE admin = 0 ORDER BY name").all() as { id: string; name: string; approved_person_id: number | null }[];
+    return this.db.prepare("SELECT users.id,users.name,approved_person_id,COALESCE(assignments.revealed,0) AS drawn FROM users LEFT JOIN assignments ON assignments.giver = users.id WHERE admin = 0 ORDER BY name").all() as { id: string; name: string; approved_person_id: number | null; drawn: number }[];
   }
   approvedPeople() {
     return this.db.prepare("SELECT id,name FROM approved_people ORDER BY name").all() as { id: number; name: string }[];
@@ -427,6 +429,7 @@ export class SantaStore {
     const match = this.db.prepare(`SELECT users.name,users.wishlist FROM assignments
       JOIN users ON users.id = assignments.recipient WHERE assignments.giver = ?`).get(userId) as Match | undefined;
     if (!match) throw new AppError("Your match is unavailable.");
+    this.db.prepare("UPDATE assignments SET revealed = 1 WHERE giver = ?").run(userId);
     return { name: match.name, wishlist: match.wishlist };
   }
 }

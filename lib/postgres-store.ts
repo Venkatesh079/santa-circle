@@ -24,6 +24,7 @@ export class PostgresStore {
         const name = adminName.trim().replace(/\s+/g, ' ');
         const nameKey = normalizeName(name);
         await this.transaction(async () => {
+            await this.db.prepare("ALTER TABLE assignments ADD COLUMN IF NOT EXISTS revealed INTEGER NOT NULL DEFAULT 0").run();
             if (!nameKey || name.length > 80 || (await this.approvedPeople()).some(person => normalizeName(person.name) === nameKey))
                 throw new Error('ADMIN_NAME must be distinct from participants.');
             const existing = await this.db.prepare('SELECT * FROM users WHERE admin = 1').get() as UserRow | undefined;
@@ -44,10 +45,11 @@ export class PostgresStore {
         return row ? publicUser(row) : undefined;
     }
     async participants() {
-        return (await this.db.prepare("SELECT id,name,approved_person_id FROM users WHERE admin = 0 ORDER BY name").all()) as {
+        return (await this.db.prepare("SELECT users.id,users.name,approved_person_id,COALESCE(assignments.revealed,0) AS drawn FROM users LEFT JOIN assignments ON assignments.giver = users.id WHERE admin = 0 ORDER BY name").all()) as {
             id: string;
             name: string;
             approved_person_id: number | null;
+            drawn: number;
         }[];
     }
     async approvedPeople() {
@@ -387,6 +389,7 @@ export class PostgresStore {
       JOIN users ON users.id = assignments.recipient WHERE assignments.giver = ?`).get(userId)) as Match | undefined;
         if (!match)
             throw new AppError("Your match is unavailable.");
+        await this.db.prepare("UPDATE assignments SET revealed = 1 WHERE giver = ?").run(userId);
         return { name: match.name, wishlist: match.wishlist };
     }
 }

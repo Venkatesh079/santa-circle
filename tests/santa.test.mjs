@@ -645,3 +645,24 @@ test('sign-in identifies unapproved names, unregistered approved people, and inc
   await assert.rejects(db.login(adminName, 'incorrect-password'), { message: 'Incorrect password. Try again or reset your password.' });
   assert.equal((await db.login(adminName, adminPassword)).admin, true);
 });
+
+test('participant draw status changes only after a successful reveal and resets with assignments', async t => {
+  const db = create(); t.after(() => db.db.close());
+  const [first, second] = await participants(db, 2);
+  const status = id => db.participants().find(person => person.id === id).drawn;
+  assert.equal(status(first.id), 0);
+  assert.throws(() => db.reveal(first.id), /not enabled/);
+  assert.equal(status(first.id), 0);
+  db.enableDraw(admin(db));
+  assert.equal(status(first.id), 0);
+  assert.equal(status(second.id), 0);
+  const match = db.reveal(first.id);
+  assert.equal(status(first.id), 1);
+  assert.equal(status(second.id), 0);
+  assert.deepEqual(db.reveal(first.id), match);
+  // Protected resets delete assignments; a subsequent draw gets fresh statuses.
+  db.db.prepare('DELETE FROM assignments').run();
+  db.db.prepare('UPDATE exchange SET enabled = 0').run();
+  db.enableDraw(admin(db));
+  assert.equal(status(first.id), 0);
+});
