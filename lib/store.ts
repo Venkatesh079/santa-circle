@@ -1,3 +1,4 @@
+import { selectDrawSwap, type Assignment, type ParticipantResetInput } from "./participant-draw-reset.ts";
 import { DatabaseSync, backup } from "node:sqlite";
 import { chmodSync, mkdirSync, mkdtempSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -421,14 +422,58 @@ export class SantaStore {
       return { backupPath, participantCount };
     });
   }
+  async resetParticipantDraw(adminId: string, input: ParticipantResetInput) {
+    const admin = this.db.prepare("SELECT * FROM users WHERE id = ? AND admin = 1").get(adminId) as UserRow | undefined;
+    if (!admin || (this.session(input.sessionToken))?.id !== adminId)
+      throw new AppError("Only the signed-in administrator can reset a participant’s draw.");
+    if (!input.confirmed || input.reason.trim().length < 10 || input.reason.trim().length > 500)
+      throw new AppError("Confirm the warning and enter a reason between 10 and 500 characters.");
+    this.throttle("draw-reset-password:" + adminId, 5);
+    if (Buffer.byteLength(input.password) > 72 || !await bcrypt.compare(input.password, admin.password_hash))
+      throw new AppError("Incorrect administrator password. The draw has not been changed.");
+    const validate = () => {
+      const currentAdmin = this.db.prepare("SELECT password_hash FROM users WHERE id = ? AND admin = 1").get(adminId);
+      if (!currentAdmin || currentAdmin.password_hash !== admin.password_hash || (this.session(input.sessionToken))?.id !== adminId)
+        throw new AppError("Your administrator session changed. Sign in and start again.");
+      if (!(this.enabled()) || input.revision !== (this.drawRevision()))
+        throw new AppError("The draw changed. Refresh the dashboard and start again.");
+      return selectDrawSwap(this.db.prepare("SELECT giver,recipient,revealed FROM assignments").all() as Assignment[], input.participantId);
+    };
+    validate();
+    const directory = this.filename === ":memory:" ? mkdtempSync(join(tmpdir(), "santa-draw-reset-")) : join(dirname(resolve(this.filename)), "backups");
+    const backupPath = join(directory, `before-person-reset-${Date.now()}-${randomUUID()}.sqlite`);
+    try {
+      mkdirSync(directory, { recursive: true, mode: 0o700 });
+      chmodSync(directory, 0o700);
+      await backup(this.db, backupPath);
+      chmodSync(backupPath, 0o600);
+    } catch { throw new AppError("Could not create the required private backup. The draw has not been changed."); }
+    return this.transaction(() => {
+      const { current, other } = validate();
+
+      this.db.prepare("DELETE FROM assignments WHERE giver = ? OR giver = ?").run(current.giver, other.giver);
+      const insert = this.db.prepare("INSERT INTO assignments(giver,recipient,revealed) VALUES(?,?,0)");
+      insert.run(current.giver, other.recipient);
+      insert.run(other.giver, current.recipient);
+      const affected = this.user(other.giver);
+      this.db.prepare("INSERT INTO draw_reset_history VALUES(?,?,?,?,?,?,?,?)").run(
+        randomUUID(), adminId, admin.name, `Individual reset: ${current.giver}; swap: ${other.giver}. ${input.reason.trim()}`,
+        input.revision, 2, Date.now(), backupPath);
+      this.db.prepare("UPDATE exchange SET revision = revision + 1 WHERE id = 1").run();
+      this.db.prepare("DELETE FROM draw_reset_requests").run();
+      return { affectedName: affected!.name };
+    });
+  }
   reveal(userId: string): Match {
-    const user = this.user(userId);
-    if (!user || user.admin) throw new AppError("Only participants can draw a name.");
-    if (!this.enabled()) throw new AppError("The administrator has not enabled the draw yet.");
-    const match = this.db.prepare(`SELECT users.name,users.wishlist FROM assignments
-      JOIN users ON users.id = assignments.recipient WHERE assignments.giver = ?`).get(userId) as Match | undefined;
-    if (!match) throw new AppError("Your match is unavailable.");
-    this.db.prepare("UPDATE assignments SET revealed = 1 WHERE giver = ?").run(userId);
-    return { name: match.name, wishlist: match.wishlist };
+    return this.transaction(() => {
+      const user = this.user(userId);
+      if (!user || user.admin) throw new AppError("Only participants can draw a name.");
+      if (!this.enabled()) throw new AppError("The administrator has not enabled the draw yet.");
+      const match = this.db.prepare(`SELECT users.name,users.wishlist FROM assignments
+        JOIN users ON users.id = assignments.recipient WHERE assignments.giver = ?`).get(userId) as Match | undefined;
+      if (!match) throw new AppError("Your match is unavailable.");
+      this.db.prepare("UPDATE assignments SET revealed = 1 WHERE giver = ?").run(userId);
+      return { name: match.name, wishlist: match.wishlist };
+    });
   }
 }

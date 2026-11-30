@@ -1,3 +1,4 @@
+import { selectDrawSwap, type Assignment, type ParticipantResetInput } from "./participant-draw-reset.ts";
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import recoveryQuestions from './recovery-questions.json' with { type: 'json' };
@@ -377,7 +378,46 @@ export class PostgresStore {
             return { backupPath, participantCount };
         }));
     }
+  async resetParticipantDraw(adminId: string, input: ParticipantResetInput) {
+    const admin = await this.db.prepare("SELECT * FROM users WHERE id = ? AND admin = 1").get(adminId) as UserRow | undefined;
+    if (!admin || (await this.session(input.sessionToken))?.id !== adminId)
+      throw new AppError("Only the signed-in administrator can reset a participant’s draw.");
+    if (!input.confirmed || input.reason.trim().length < 10 || input.reason.trim().length > 500)
+      throw new AppError("Confirm the warning and enter a reason between 10 and 500 characters.");
+    await this.throttle("draw-reset-password:" + adminId, 5);
+    if (Buffer.byteLength(input.password) > 72 || !await bcrypt.compare(input.password, admin.password_hash))
+      throw new AppError("Incorrect administrator password. The draw has not been changed.");
+    const validate = async () => {
+      const currentAdmin = await this.db.prepare("SELECT password_hash FROM users WHERE id = ? AND admin = 1").get(adminId);
+      if (!currentAdmin || currentAdmin.password_hash !== admin.password_hash || (await this.session(input.sessionToken))?.id !== adminId)
+        throw new AppError("Your administrator session changed. Sign in and start again.");
+      if (!(await this.enabled()) || input.revision !== (await this.drawRevision()))
+        throw new AppError("The draw changed. Refresh the dashboard and start again.");
+      return selectDrawSwap(await this.db.prepare("SELECT giver,recipient,revealed FROM assignments").all() as Assignment[], input.participantId);
+    };
+    await validate();
+
+    return this.transaction(async () => {
+      const { current, other } = await validate();
+      const backupId = randomUUID();
+      const snapshot = { assignments: await this.db.prepare("SELECT * FROM assignments").all(), exchange: await this.db.prepare("SELECT * FROM exchange").all() };
+      const backupPath = 'postgres:draw_backups/' + backupId;
+      await this.db.prepare("INSERT INTO draw_backups(id,created,snapshot) VALUES(?,?,?::jsonb)").run(backupId, Date.now(), JSON.stringify(snapshot));
+      await this.db.prepare("DELETE FROM assignments WHERE giver = ? OR giver = ?").run(current.giver, other.giver);
+      const insert = this.db.prepare("INSERT INTO assignments(giver,recipient,revealed) VALUES(?,?,0)");
+      await insert.run(current.giver, other.recipient);
+      await insert.run(other.giver, current.recipient);
+      const affected = await this.user(other.giver);
+      await this.db.prepare("INSERT INTO draw_reset_history VALUES(?,?,?,?,?,?,?,?)").run(
+        randomUUID(), adminId, admin.name, `Individual reset: ${current.giver}; swap: ${other.giver}. ${input.reason.trim()}`,
+        input.revision, 2, Date.now(), backupPath);
+      await this.db.prepare("UPDATE exchange SET revision = revision + 1 WHERE id = 1").run();
+      await this.db.prepare("DELETE FROM draw_reset_requests").run();
+      return { affectedName: affected!.name };
+    });
+  }
     async reveal(userId: string): Promise<Match> {
+      return this.transaction(async () => {
         const user = (await this.user(userId));
         if (!user || user.admin)
             throw new AppError("Only participants can draw a name.");
@@ -389,5 +429,6 @@ export class PostgresStore {
             throw new AppError("Your match is unavailable.");
         await this.db.prepare("UPDATE assignments SET revealed = 1 WHERE giver = ?").run(userId);
         return { name: match.name, wishlist: match.wishlist };
+      });
     }
 }
