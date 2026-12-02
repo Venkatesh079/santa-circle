@@ -11,6 +11,7 @@ import { Snowfall } from "@/components/snowfall";
 import { currentUser } from "@/lib/auth";
 import { store } from "@/lib/db";
 import { WishlistSession } from "@/components/wishlist-session";
+import { Analytics } from "@vercel/analytics/next";
 export const metadata: Metadata = {
   title: {
     default: "Santa Circle · Secret Santa gift exchanges",
@@ -39,6 +40,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
           <main id="main">{children}</main>
           <Footer />
         </WishlistSession>
+        <Analytics />
       </body>
     </html>
   );
